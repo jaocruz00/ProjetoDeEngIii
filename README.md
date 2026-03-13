@@ -1,11 +1,21 @@
+# Cadastro de Coordenador
 
-  # Cadastro de Coordenador
+Projeto original em TypeScript/React.
 
-  This is a code bundle for Cadastro de Coordenador. The original project is available at https://www.figma.com/design/OwWrqJsvVDX9fdAC2sYrPJ/Cadastro-de-Coordenador.
+## Executar versão original (TypeScript)
 
-  ## Running the code
+```bash
+npm i
+npm run dev
+```
 
-  Run `npm i` to install the dependencies.
+## Versão Java (migração solicitada)
 
-  Run `npm run dev` to start the development server.
-  
+Foi criada uma cópia completa em Java dentro da pasta `java-app` com Spring Boot no backend e frontend em HTML + Tailwind CSS.
+
+```bash
+cd java-app
+mvn spring-boot:run
+```
+
+Acesse em `http://localhost:8080`.
