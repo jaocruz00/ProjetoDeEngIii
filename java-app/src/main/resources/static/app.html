@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Cadastro de Coordenador - Java</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-slate-100 min-h-screen">
+<div id="app"></div>
+<script>
+const state = { user: null, tab: 'coordinators', editId: null };
+const camps = ["Acampamento Aventura","Acampamento Natureza","Acampamento Estrelas","Acampamento Horizonte","Acampamento Vila Verde"];
+
+const api = (url, options={}) => fetch(url, {headers:{'Content-Type':'application/json'}, ...options}).then(async r => {
+  if (!r.ok) throw new Error((await r.text()) || 'Erro');
+  return r.status === 204 ? null : r.json();
+});
+
+function render() {
+  const app = document.getElementById('app');
+  if (!state.user) return renderLogin(app);
+  if (state.user.role === 'COORDENADOR') return renderCoordinatorDashboard(app);
+  renderAdmin(app);
+}
+
+function toast(msg) { alert(msg); }
+
+function renderLogin(app){
+app.innerHTML = `<div class="min-h-screen flex items-center justify-center p-4 bg-gradient-to-br from-slate-900 to-slate-700">
+  <form id="loginForm" class="bg-white w-full max-w-md rounded-xl p-6 space-y-4 shadow-xl">
+    <h1 class="text-2xl font-bold text-center">Bem-vindo</h1>
+    <input name="email" type="email" placeholder="email" class="w-full border rounded p-2" required />
+    <input name="password" type="password" placeholder="senha" class="w-full border rounded p-2" required />
+    <div class="space-y-2 text-sm">
+      <label class="block"><input type="radio" name="role" value="COORDENADOR" checked> Coordenador</label>
+      <label class="block"><input type="radio" name="role" value="SUPERIOR"> Superior</label>
+    </div>
+    <button class="w-full bg-slate-800 text-white rounded p-2">Entrar</button>
+    <p class="text-xs bg-blue-50 p-2 rounded">Superior: senha <b>admin123</b> | Coordenador: senha <b>coord123</b></p>
+  </form></div>`;
+  document.getElementById('loginForm').onsubmit = async (e) => {
+    e.preventDefault();
+    const fd = new FormData(e.target);
+    try {
+      state.user = await api('/api/auth/login',{method:'POST', body: JSON.stringify(Object.fromEntries(fd))});
+      render();
+    } catch { toast('Email ou senha incorretos'); }
+  }
+}
+
+function renderAdmin(app){
+app.innerHTML = `<div class="p-6 max-w-6xl mx-auto space-y-4">
+  <div class="flex justify-between items-center"><div><h1 class="text-2xl font-bold">Painel do Administrador</h1><p class="text-sm text-slate-500">${state.user.email}</p></div><button id="logout" class="border rounded px-3 py-1">Sair</button></div>
+  <div class="flex gap-2 text-sm">
+    ${['coordinators','forms','reports','migration'].map(t=>`<button data-tab="${t}" class="tab px-3 py-2 rounded ${state.tab===t?'bg-slate-800 text-white':'bg-white border'}">${({coordinators:'Gerenciamento',forms:'Formulários',reports:'Relatórios',migration:'Migração'})[t]}</button>`).join('')}
+  </div>
+  <div id="content" class="bg-white rounded-xl p-4 shadow"></div>
+</div>`;
+  document.getElementById('logout').onclick = () => {state.user=null; render();};
+  document.querySelectorAll('.tab').forEach(b=>b.onclick = ()=>{state.tab=b.dataset.tab; render();});
+  if(state.tab==='coordinators') renderCoordinators();
+  if(state.tab==='forms') renderForms();
+  if(state.tab==='reports') renderReports();
+  if(state.tab==='migration') renderMigration();
+}
+
+async function renderCoordinators(){
+const content = document.getElementById('content');
+const coordinators = await api('/api/coordinators');
+content.innerHTML = `<h2 class="font-semibold mb-3">Cadastro de Coordenador</h2>
+<form id="coordForm" class="grid md:grid-cols-2 gap-2 mb-6">
+  <input name="name" placeholder="Nome" class="border rounded p-2" required>
+  <input name="document" placeholder="Documento" class="border rounded p-2" required>
+  <input name="age" type="number" placeholder="Idade" class="border rounded p-2" required>
+  <input name="email" type="email" placeholder="Email" class="border rounded p-2">
+  <input name="event" placeholder="Evento" class="border rounded p-2">
+  <input name="team" placeholder="Equipe" class="border rounded p-2">
+  <input name="location" placeholder="Local" class="border rounded p-2">
+  <select name="camp" class="border rounded p-2">${camps.map(c=>`<option>${c}</option>`).join('')}</select>
+  <button class="col-span-full bg-slate-800 text-white p-2 rounded">Cadastrar Coordenador</button>
+</form>
+<div class="overflow-auto"><table class="w-full text-sm"><thead><tr class="border-b text-left"><th>Nome</th><th>Doc</th><th>Idade</th><th>Acampamento</th><th>Código</th><th>Ações</th></tr></thead>
+<tbody>${coordinators.map(c=>`<tr class="border-b"><td>${c.name}</td><td>${c.document}</td><td>${c.age}</td><td>${c.camp}</td><td><span class="bg-slate-200 rounded px-2">${c.validationCode}</span></td><td><button data-del="${c.id}" class="text-red-600">Excluir</button></td></tr>`).join('')}</tbody></table></div>`;
+  document.getElementById('coordForm').onsubmit = async (e)=>{
+    e.preventDefault();
+    const fd = new FormData(e.target); const body = Object.fromEntries(fd); body.age = Number(body.age);
+    await api('/api/coordinators',{method:'POST',body:JSON.stringify(body)}); toast('Coordenador cadastrado'); render();
+  };
+  document.querySelectorAll('[data-del]').forEach(b=>b.onclick=async()=>{await api('/api/coordinators/'+b.dataset.del,{method:'DELETE'}); render();});
+}
+
+async function renderForms(){
+const forms = await api('/api/forms');
+const content = document.getElementById('content');
+content.innerHTML = `<h2 class="font-semibold mb-3">Cadastro de Formulário</h2>
+<form id="formBuilder" class="space-y-2 mb-5">
+  <input name="name" class="border rounded p-2 w-full" placeholder="Nome do formulário" required>
+  <textarea name="description" class="border rounded p-2 w-full" placeholder="Descrição"></textarea>
+  <button class="bg-slate-800 text-white px-4 py-2 rounded">Salvar formulário</button>
+</form>
+<ul class="space-y-2">${forms.map(f=>`<li class="border rounded p-3 flex justify-between"><div><p class="font-medium">${f.name}</p><p class="text-xs text-slate-500">${f.description || ''}</p></div><button data-del-form="${f.id}" class="text-red-600">Excluir</button></li>`).join('')}</ul>`;
+  document.getElementById('formBuilder').onsubmit = async (e)=>{e.preventDefault(); const fd = new FormData(e.target); await api('/api/forms',{method:'POST',body:JSON.stringify({...Object.fromEntries(fd),fields:[]})}); render();};
+  document.querySelectorAll('[data-del-form]').forEach(b=>b.onclick=async()=>{await api('/api/forms/'+b.dataset.delForm,{method:'DELETE'}); render();});
+}
+
+async function renderReports(){
+const summary = await api('/api/reports/summary');
+const content = document.getElementById('content');
+content.innerHTML = `<h2 class="font-semibold mb-3">Relatórios</h2>
+<div class="grid grid-cols-2 md:grid-cols-5 gap-2">${Object.entries(summary).map(([k,v])=>`<div class="bg-slate-50 border rounded p-3"><p class="text-xs text-slate-500">${k}</p><p class="text-2xl font-bold">${v}</p></div>`).join('')}</div>`;
+}
+
+async function renderMigration(){
+const content = document.getElementById('content');
+content.innerHTML = `<h2 class="font-semibold mb-3">Migração de Dados</h2><p class="text-sm mb-3">Migra dados locais para backend Java.</p><button id="migrate" class="bg-blue-600 text-white rounded px-4 py-2">Migrar</button><pre id="migrationResult" class="mt-3 text-xs"></pre>`;
+  document.getElementById('migrate').onclick = async ()=>{
+    const data = await api('/api/migration',{method:'POST'});
+    document.getElementById('migrationResult').textContent = JSON.stringify(data, null, 2);
+  }
+}
+
+function renderCoordinatorDashboard(app){
+app.innerHTML = `<div class="p-6 max-w-3xl mx-auto"><div class="flex justify-between items-center mb-4"><h1 class="text-2xl font-bold">Painel do Coordenador</h1><button id="logout" class="border rounded px-3 py-1">Sair</button></div><div class="bg-white rounded-xl p-4 shadow space-y-2"><p>Bem-vindo, ${state.user.email}</p><p class="text-sm text-slate-600">Fluxo de pagamento, QRCode e notificações foi convertido para endpoints Java e pode ser expandido nesta base.</p></div></div>`;
+  document.getElementById('logout').onclick = () => { state.user = null; render(); };
+}
+
+render();
+</script>
+</body>
+</html>
